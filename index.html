@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuilders | Member Portal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b20;color:#f3f5f3;font-family:Arial,sans-serif}
+header{padding:24px 18px;background:#192a30;border-bottom:1px solid #34474b}
+header h1{margin:0;color:#d6bd83;letter-spacing:2px}
+header p{margin:7px 0 0;color:#b8c5c3}
+main{max-width:760px;margin:25px auto;padding:0 16px}
+.card{background:#192a30;border:1px solid #34474b;border-radius:13px;padding:20px;margin-bottom:18px}
+h2{color:#d6bd83;margin-top:0}
+input,select,textarea{width:100%;padding:13px;margin:7px 0 13px;border-radius:7px;border:1px solid #53666a;background:#101b20;color:white;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:7px;background:#d6bd83;color:#172328;font-weight:bold;font-size:15px;margin:5px 5px 5px 0}
+button.secondary{background:#34474b;color:white}
+button:disabled{opacity:.5}
+.small{color:#b8c5c3;font-size:13px}
+.hidden{display:none!important}
+.score{font-size:38px;font-weight:bold;color:#d6bd83}
+.item{padding:12px 0;border-bottom:1px solid #34474b}
+.item:last-child{border:0}
+.status{color:#d6bd83}
+#message{padding:12px;border-radius:7px;margin-bottom:15px;background:#263a40;display:none}
+footer{text-align:center;padding:25px;color:#91a19f;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>REBUILDERS</h1>
+<p>Track. Grow. Thrive.</p>
+</header>
+
+<main>
+<div id="message"></div>
+
+<section id="auth">
+<div class="card">
+<h2>Welcome to Rebuilders</h2>
+<p>Every fresh start begins with consistency.</p>
+<p class="small">Create an account or sign in to access your personal member dashboard.</p>
+
+<h3>Create an account</h3>
+<form id="signup">
+<input id="newName" placeholder="Your display name" required>
+<input id="newEmail" type="email" placeholder="Email address" required>
+<input id="newPassword" type="password" placeholder="Password (at least 6 characters)" minlength="6" required>
+<button type="submit">Create Account</button>
+</form>
+
+<hr style="border-color:#34474b;margin:22px 0">
+
+<h3>Already a member?</h3>
+<form id="login">
+<input id="loginEmail" type="email" placeholder="Email address" required>
+<input id="loginPassword" type="password" placeholder="Password" required>
+<button type="submit">Sign In</button>
+</form>
+</div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+<h2>Your Dashboard</h2>
+<button class="secondary" id="logout">Sign Out</button>
+</div>
+<p>Welcome, <strong id="memberName">Member</strong></p>
+<p class="small">Your Rebuilders member ID</p>
+<h2 id="memberCode">Loading...</h2>
+<p class="small">Your progress belongs to you. You control what you choose to share.</p>
+</div>
+
+<div class="card">
+<h2>Your Trust Score</h2>
+<div class="score" id="totalScore">0</div>
+<p class="small">Points earned through recorded activities. New members begin as Not Yet Rated until points are awarded.</p>
+<p id="scoreStatus" class="status">Not Yet Rated</p>
+<p class="small">Self-reported activities are not automatically verified. Only authorized verification processes can award points.</p>
+</div>
+
+<div class="card">
+<h2>Your Four Pillars</h2>
+<div id="pillarScores" class="small">Loading scores...</div>
+</div>
+
+<div class="card">
+<h2>Record an Activity</h2>
+<form id="activityForm">
+<label>Activity category</label>
+<select id="activityCategory" required>
+<option value="consistency">Consistency</option>
+<option value="dependability">Dependability</option>
+<option value="commitments">Commitments</option>
+<option value="personal_growth">Personal Growth</option>
+</select>
+<label>What did you accomplish?</label>
+<textarea id="activityDescription" placeholder="Describe your activity or progress..." required></textarea>
+<button type="submit">Submit Activity</button>
+</form>
+<p class="small">Submissions are recorded as self-reported and pending review. No points are automatically awarded.</p>
+<div id="activityList"></div>
+</div>
+
+<div class="card">
+<h2>My Commitments</h2>
+<form id="commitmentForm">
+<input id="commitmentTitle" placeholder="What are you committing to?" required>
+<textarea id="commitmentDescription" placeholder="Optional details"></textarea>
+<label>Target date</label>
+<input id="commitmentDate" type="date">
+<button type="submit">Add Commitment</button>
+</form>
+<div id="commitmentList"></div>
+</div>
+</section>
+</main>
+
+<footer>REBUILDERS · Every fresh start begins with consistency.</footer>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://cxebfqzzhaanijgqyzgl.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Lc16vFt73AYtOIXsWQbr5w_7tYuMVym';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = id => document.getElementById(id);
+let currentUser = null;
+
+function message(text) {
+  $('message').textContent = text;
+  $('message').style.display = 'block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function clearMessage() {
+  $('message').style.display = 'none';
+}
+
+function safe(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function showDashboard(user) {
+  currentUser = user;
+  $('auth').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+  clearMessage();
+  refreshDashboard();
+}
+
+function showLogin() {
+  currentUser = null;
+  $('dashboard').classList.add('hidden');
+  $('auth').classList.remove('hidden');
+}
+
+async function refreshDashboard() {
+  if (!currentUser) return;
+
+  const userId = currentUser.id;
+
+  const {data: profile, error: profileError} = await supabase
+    .from('profiles')
+    .select('member_code, display_name')
+    .eq('id', userId)
+    .single();
+
+  if (profileError) {
+    message('Could not load your profile: ' + profileError.message);
+    return;
+  }
+
+  $('memberName').textContent = profile.display_name || 'Member';
+  $('memberCode').textContent = profile.member_code;
+
+  const [scoreResult, pillarResult, activityResult, commitmentResult] =
+    await Promise.all([
+      supabase.from('member_score_summary')
+        .select('total_points').eq('user_id',userId),
+      supabase.from('member_pillar_scores')
+        .select('category,points').eq('user_id',userId),
+      supabase.from('activities')
+        .select('category,description,verification_status,created_at')
+        .eq('user_id',userId).order('created_at',{ascending:false}),
+      supabase.from('commitments')
+        .select('id,title,description,due_date,status')
+        .eq('user_id',userId).order('created_at',{ascending:false})
+    ]);
+
+  if (scoreResult.error || pillarResult.error ||
+      activityResult.error || commitmentResult.error) {
+    message('Some dashboard information could not be loaded. Please refresh and try again.');
+  }
+
+  const total = scoreResult.data?.[0]?.total_points || 0;
+  $('totalScore').textContent = total;
+  $('scoreStatus').textContent = total > 0 ? 'Points recorded' : 'Not Yet Rated';
+
+  const labels = {
+    consistency:'Consistency',
+    dependability:'Dependability',
+    commitments:'Commitments',
+    personal_growth:'Personal Growth'
+  };
+
+  const pillars = pillarResult.data || [];
+  $('pillarScores').innerHTML = Object.keys(labels).map(key => {
+    const item = pillars.find(p => p.category === key);
+    return `<p>${labels[key]}: <strong>${item?.points || 0} points</strong></p>`;
+  }).join('');
+
+  $('activityList').innerHTML = '<h3>Activity History</h3>' +
+    ((activityResult.data || []).map(a =>
+      `<div class="item"><strong>${safe(labels[a.category] || a.category)}</strong>
+      <p>${safe(a.description)}</p>
+      <span class="small">Status: ${safe(a.verification_status)}</span></div>`
+    ).join('') || '<p class="small">No activities submitted yet.</p>');
+
+  $('commitmentList').innerHTML = '<h3>Commitment History</h3>' +
+    ((commitmentResult.data || []).map(c =>
+      `<div class="item"><strong>${safe(c.title)}</strong>
+      <p>${safe(c.description || '')}</p>
+      <p class="small">Due: ${safe(c.due_date || 'No date set')} · ${safe(c.status)}</p>
+      ${c.status === 'active' ? `<button class="secondary" data-complete="${safe(c.id)}">Mark Completed</button>` : ''}
+      </div>`
+    ).join('') || '<p class="small">No commitments added yet.</p>');
+
+  document.querySelectorAll('[data-complete]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const {error} = await supabase.from('commitments')
+        .update({status:'completed',completed_at:new Date().toISOString()})
+        .eq('id',button.dataset.complete)
+        .eq('user_id',userId);
+
+      if (error) message(error.message);
+      else {
+        message('Commitment marked completed.');
+        refreshDashboard();
+      }
+    });
+  });
+}
+
+$('signup').addEventListener('submit', async event => {
+  event.preventDefault();
+  clearMessage();
+
+  const name = $('newName').value.trim();
+  const email = $('newEmail').value.trim();
+  const password = $('newPassword').value;
+
+  const {data,error} = await supabase.auth.signUp({
+    email,password,
+    options:{data:{display_name:name}}
+  });
+
+  if (error) return message(error.message);
+
+  if (data.session) {
+    showDashboard(data.user);
+  } else {
+    message('Registration received! Check your email for a confirmation link, then return here and sign in.');
+  }
+});
+
+$('login').addEventListener('submit', async event => {
+  event.preventDefault();
+  clearMessage();
+
+  const {data,error} = await supabase.auth.signInWithPassword({
+    email:$('loginEmail').value.trim(),
+    password:$('loginPassword').value
+  });
+
+  if (error) return message(error.message);
+  showDashboard(data.user);
+});
+
+$('logout').addEventListener('click', async () => {
+  const {error} = await supabase.auth.signOut();
+  if (error) return message(error.message);
+  showLogin();
+});
+
+$('activityForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  const {error} = await supabase.from('activities').insert({
+    user_id:currentUser.id,
+    category:$('activityCategory').value,
+    description:$('activityDescription').value.trim(),
+    source:'self_reported',
+    verification_status:'pending'
+  });
+
+  if (error) return message(error.message);
+
+  $('activityDescription').value = '';
+  message('Activity submitted successfully for review.');
+  refreshDashboard();
+});
+
+$('commitmentForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  const record = {
+    user_id:currentUser.id,
+    title:$('commitmentTitle').value.trim(),
+    description:$('commitmentDescription').value.trim()
+  };
+
+  if ($('commitmentDate').value) {
+    record.due_date = $('commitmentDate').value;
+  }
+
+  const {error} = await supabase.from('commitments').insert(record);
+
+  if (error) return message(error.message);
+
+  $('commitmentForm').reset();
+  message('Your commitment has been saved.');
+  refreshDashboard();
+});
+
+supabase.auth.onAuthStateChange((event,session) => {
+  if (session?.user && !currentUser) {
+    showDashboard(session.user);
+  } else if (!session?.user) {
+    showLogin();
+  }
+});
+
+const {data:{session}} = await supabase.auth.getSession();
+if (session?.user) showDashboard(session.user);
+</script>
+</body>
+</html>
